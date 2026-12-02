@@ -295,3 +295,55 @@ archivos ocultos, repetición sin incluir la salida y carpeta vacía:
 ```powershell
 Rscript scripts/09_test_inventory_inputs.R
 ```
+
+## Lectura DNMTools 1.5.1 (prueba 10)
+
+[leer_meth_dnmtools()](../scripts/read_dnmtools.R) lee directamente un
+`.meth.gz` mediante `gzfile()`, sin descomprimirlo a disco y usando solo R base.
+Omite las líneas de cabecera `#` y lee seis columnas separadas por espacios o
+tabuladores: `chr`, `position0`, `strand`, `context`, `methylation_fraction` y
+`coverage`. `position0` conserva la coordenada original de base 0.
+
+Conserva todos los contextos, incluidos `CpG` y `CpGx` sin normalizarlos, ambas
+hebras, la fracción numérica original (0 a 1) y la cobertura original, incluso
+cero. No filtra por cobertura, no calcula porcentajes ni reconstruye conteos
+metilados a partir de fracciones que pueden estar redondeadas.
+
+Desde R abierto en la raíz:
+
+```r
+source("scripts/read_dnmtools.R")
+ruta <- "tests/fixtures/dnmtools_1.5.1.meth.gz"
+vista <- leer_meth_dnmtools(ruta, n_filas = 2)
+datos <- leer_meth_dnmtools(ruta, posicion_base1 = TRUE)
+```
+
+`n_filas` limita los registros de datos, sin contar comentarios; por defecto
+`Inf` lee todos, y `0` devuelve una tabla vacía con las columnas tipadas.
+La lectura limitada solo valida las filas leídas. No carga todo el gzip para
+seleccionar las primeras filas. `posicion_base1 = TRUE` añade `position` como
+`position0 + 1`, conservando las seis columnas originales. Esta coordenada
+sirve para comparar con regiones de base 1 y límites inclusivos. El lector
+no conecta automáticamente los `.meth.gz` al agregador existente, que espera
+tablas de conteos; no se deben inventar conteos a partir de estas fracciones.
+
+El [fixture comprimido](../tests/fixtures/dnmtools_1.5.1.meth.gz) es sintético:
+tiene dos cabeceras `#` y los cinco registros siguientes, sin datos reales.
+
+| chr | position0 | strand | context | methylation_fraction | coverage | position opcional |
+| --- | ---: | --- | --- | ---: | ---: | ---: |
+| chr1 | 0 | + | CpG | 0 | 10 | 1 |
+| chr1 | 99 | - | CpGx | 0.333333 | 7 | 100 |
+| chr1 | 100 | + | CHH | 0.125 | 8 | 101 |
+| chr2 | 199 | - | CpG | 1 | 12 | 200 |
+| chr2 | 299 | + | CpGx | 0 | 0 | 300 |
+
+La [prueba 10](../scripts/10_test_dnmtools.R) comprueba la firma gzip, las
+cabeceras, todas las columnas y valores, límites de 0, 1, 2 y 100 filas y el
+rechazo de límites inválidos. Verifica que la coordenada de base 1 es la
+original más 1 para ambas hebras: la región chr1:100–100 incluye únicamente
+el registro original chr1:99. Se ejecuta desde la raíz sin dependencias:
+
+```powershell
+Rscript --vanilla scripts/10_test_dnmtools.R
+```

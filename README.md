@@ -42,3 +42,12 @@ dos muestras del mismo paciente. Una comprobación fallida termina con error.
 Las ejecuciones posteriores reemplazan esas tres salidas; `results/` está
 excluida de Git. Los detalles de los fixtures, las tablas esperadas y
 los comandos de todas las pruebas están en [docs/pruebas.md](docs/pruebas.md).
+
+Para inspeccionar `.meth.gz` de DNMTools 1.5.1, el
+[lector en R base](scripts/read_dnmtools.R) permite limitar filas y conserva
+contextos, fracción, cobertura y posición original de base 0. Puede añadir
+una posición de base 1 sumando 1. Prueba con un gzip sintético:
+
+```powershell
+Rscript --vanilla scripts/10_test_dnmtools.R
+```
