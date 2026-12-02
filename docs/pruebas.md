@@ -347,3 +347,114 @@ el registro original chr1:99. Se ejecuta desde la raíz sin dependencias:
 ```powershell
 Rscript --vanilla scripts/10_test_dnmtools.R
 ```
+
+## QC DNMTools por bloques (prueba 11)
+
+[run_qc_dnmtools.R](../scripts/run_qc_dnmtools.R) recibe un `.meth.gz`, un TSV
+de salida y, opcionalmente, las líneas por bloque (por defecto 100000).
+La carpeta de salida debe existir. Solo requiere R base; usar `--vanilla`
+evita activar `renv`, también en el CESGA.
+
+```powershell
+Rscript --vanilla scripts/11_test_qc_dnmtools.R
+Rscript -e "dir.create('results', showWarnings = FALSE)"
+Rscript --vanilla scripts/run_qc_dnmtools.R tests/fixtures/dnmtools_1.5.1.meth.gz results/dnmtools_example.qc.tsv 2
+```
+
+[qc_meth_dnmtools()](../scripts/qc_dnmtools.R) mantiene abierta una conexión
+`gzfile()` y lee bloques de líneas físicas con `readLines()`. Las cabeceras
+`#` y líneas vacías no cuentan como registros; un bloque solo de comentarios
+no termina la lectura. Cada bloque usa la misma interpretación y validación
+de seis columnas del [lector existente](../scripts/read_dnmtools.R).
+No modifica coordenadas, fracciones, coberturas ni contextos. Cuenta registros
+por hebra sin fusionarlos, sin eliminar duplicados y sin filtrar coberturas.
+Todos los contextos presentes tienen una fila, ordenada por nombre; `CpG` y
+`CpGx` siguen siendo distintos. Un archivo sin registros produce error.
+
+Por contexto se acumula un histograma disperso `cobertura -> frecuencia`.
+La memoria depende de las líneas por bloque y de la cantidad de coberturas
+distintas por contexto, no del número total de registros ni del valor máximo
+de cobertura. No se concatenan bloques ni se expanden frecuencias a registros.
+Ordenando las coberturas y sumando frecuencias se localizan los rangos
+`floor((n + 1) / 2)` y `floor(n / 2) + 1`. Su media es la mediana exacta:
+un valor central para n impar o la media de los dos centrales para n par.
+No es una media de medianas de bloques.
+
+Las columnas del TSV son:
+
+| Columna | Definición |
+| --- | --- |
+| `context` | Etiqueta original del contexto |
+| `n_records` | Número de registros de ese contexto |
+| `n_zero_coverage` | Número con cobertura igual a cero |
+| `median_coverage` | Mediana exacta, incluidos los ceros |
+| `pct_coverage_ge5` | `100 * n(coverage >= 5) / n_records` |
+| `pct_coverage_ge10` | `100 * n(coverage >= 10) / n_records` |
+| `pct_coverage_ge20` | `100 * n(coverage >= 20) / n_records` |
+
+Los tres umbrales son exploratorios. El denominador incluye los registros con
+cobertura cero. El fichero de salida se escribe sin números de fila y solo
+después de completar la lectura y validar las métricas. Se relee para verificar
+columnas y valores; un TSV previo se reemplaza tras un cálculo correcto.
+Una entrada inválida no reemplaza el TSV anterior. El modo de comprobación
+independiente valida estructura, contextos únicos, conteos y rangos numéricos:
+
+```powershell
+Rscript --vanilla scripts/run_qc_dnmtools.R --verificar results/dnmtools_example.qc.tsv
+```
+
+La [prueba 11](../scripts/11_test_qc_dnmtools.R) usa el fixture existente:
+
+| context | Coberturas a mano | n_records | n_zero_coverage | median_coverage | pct_coverage_ge5 | pct_coverage_ge10 | pct_coverage_ge20 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| CHH | 8 | 1 | 0 | 8 | 100 | 0 | 0 |
+| CpG | 10, 12 | 2 | 0 | 11 | 100 | 100 | 0 |
+| CpGx | 7, 0 | 2 | 1 | 3.5 | 50 | 0 | 0 |
+
+Prueba bloques de 1, 2, 3 y 100 líneas y comprueba la misma tabla releída.
+Incluye un bloque solo de cabeceras, contextos repartidos entre bloques y un
+último bloque incompleto. Casos complementarios comprueban frecuencias
+repetidas, mediana impar, coberturas exactamente 5, 10 y 20, porcentajes no
+enteros, tamaño de bloque inválido, error en un bloque posterior, archivo sin
+registros y TSV inválido. Ejecuta el comando real y verifica su código de
+salida, el nombre del archivo y el error registrado.
+
+### Envío a FinisTerrae III
+
+Desde la raíz del clon actualizado, con el entorno R ya cargado y `Rscript`
+en `PATH` (el mismo entorno que se usó en la inspección real):
+
+```bash
+sbatch --time=02:00:00 --mem=4G scripts/qc_dnmtools_ft3.slurm "/ruta/a/entrada" "/ruta/a/salida"
+```
+
+Las rutas entre comillas son marcadores que debes sustituir, no rutas del
+CESGA. Tiempo y memoria se ajustan mediante las opciones de `sbatch`, antes
+del nombre del script; son obligatorios según la
+[documentación de CESGA](https://cesga-docs.gitlab.io/ft3-user-guide/batch_memory.html).
+El script no fija usuario, rutas del CESGA, módulos/versiones de R, partición
+ni QOS. Si necesitas localizar el módulo disponible, consulta `module spider R`
+y carga el que corresponda antes del envío, como explica la
+[guía de módulos](https://cesga-docs.gitlab.io/ft3-user-guide/FAQ.html).
+
+[qc_dnmtools_ft3.slurm](../scripts/qc_dnmtools_ft3.slurm) solicita un nodo,
+una tarea y una CPU. Busca solo en la carpeta indicada, sin recursión, los
+archivos `*_sym_CpG.meth.gz`, en orden de expansión del shell. Procesa uno,
+comprueba que su TSV existe, no está vacío y supera la verificación de QC;
+solo entonces sigue con los demás, aplicando la misma comprobación a todos.
+Genera `<nombre_sin_.meth.gz>.qc.tsv` por archivo. Crea la carpeta de salida,
+acepta espacios en las rutas y falla si no hay entradas coincidentes.
+
+El log `qc-dnmtools-<jobid>.log`, en la raíz desde la que se envía, combina
+stdout y stderr e incluye cada archivo procesado, confirmación del primero,
+recuento de registros/contextos/bloques y el error con nombre del archivo si
+algo falla. El trabajo termina con código no cero ante el primer fallo;
+los TSV ya completados se conservan y no se inician los archivos restantes.
+La verificación no permite continuar por la mera existencia de un TSV antiguo:
+debe terminar correctamente el comando QC actual. Si se agota el tiempo o
+Slurm cancela el trabajo, revisa además el estado del planificador.
+Tras una primera ejecución real se puede consultar `seff <jobid>` para orientar
+los siguientes valores de tiempo y memoria. La ejecución en Slurm requiere
+el CESGA; la prueba local verifica el cálculo y el comando de R. También se
+comprobó el script con Bash y R locales: tres archivos en secuencia, rutas
+con espacios y parada en el segundo archivo inválido sin procesar el tercero.

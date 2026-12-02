@@ -51,3 +51,42 @@ una posición de base 1 sumando 1. Prueba con un gzip sintético:
 ```powershell
 Rscript --vanilla scripts/10_test_dnmtools.R
 ```
+
+## QC de DNMTools por bloques
+
+El [comando QC](scripts/run_qc_dnmtools.R) procesa un gzip completo por bloques,
+con una fila por contexto (`CpG` y `CpGx` separados). Informa registros,
+coberturas cero, mediana exacta por frecuencias y porcentajes con cobertura
+≥5, ≥10 y ≥20. Estos umbrales son exploratorios. Solo usa R base.
+
+Desde la raíz, probar los resultados calculados a mano y varios bloques:
+
+```powershell
+Rscript --vanilla scripts/11_test_qc_dnmtools.R
+```
+
+Para generar un TSV local con el fixture (bloques de dos líneas):
+
+```powershell
+Rscript -e "dir.create('results', showWarnings = FALSE)"
+Rscript --vanilla scripts/run_qc_dnmtools.R tests/fixtures/dnmtools_1.5.1.meth.gz results/dnmtools_example.qc.tsv 2
+```
+
+En FinisTerrae III, después de actualizar el clon, sitúate en su raíz y carga
+el mismo entorno que ya usaste para leer el archivo real, con `Rscript` en
+`PATH`. Envía el [script Slurm](scripts/qc_dnmtools_ft3.slurm), sustituyendo
+las dos carpetas por las tuyas:
+
+```bash
+sbatch --time=02:00:00 --mem=4G scripts/qc_dnmtools_ft3.slurm "/ruta/a/entrada" "/ruta/a/salida"
+```
+
+`--time` y `--mem` son valores iniciales ajustables, no estimaciones verificadas
+con los archivos reales. Ambos son obligatorios en
+[FinisTerrae III](https://cesga-docs.gitlab.io/ft3-user-guide/batch_memory.html).
+El trabajo usa una CPU, procesa secuencialmente `*_sym_CpG.meth.gz` de la carpeta
+de entrada y crea la de salida si falta. Comprueba el primer TSV antes de
+continuar y repite la verificación para cada archivo. Cualquier error detiene
+el trabajo; el log `qc-dnmtools-<jobid>.log` contiene la ruta del archivo y el
+error. Los detalles de las métricas y las salidas están en
+[docs/pruebas.md](docs/pruebas.md#qc-dnmtools-por-bloques-prueba-11).
