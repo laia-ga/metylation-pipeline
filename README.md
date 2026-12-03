@@ -120,3 +120,24 @@ El informe queda en `dnmtools_validation.tsv`; la prueba sintética se ejecuta
 con `Rscript --vanilla scripts/13_test_validate_dnmtools.R`. La validación es
 compatible con R 4.0.4, cuenta bloques por registros de datos y deja explícita
 la limitación de duplicados no demostrables en archivos desordenados.
+## Caracterización exploratoria de CpGx
+
+El [análisis exploratorio](scripts/explore_cpgx.R) procesa exactamente nueve
+archivos `*_sym_CpG.meth.gz` sincronizadamente por bloques y genera TSV de
+concordancia, referencia de independencia, cobertura, cromosoma y la tabla
+cruzada cromosoma × intervalo de cobertura × contexto. Usa únicamente R base,
+no filtra ni reclasifica registros y no reconstruye conteos de metilación.
+`CpGx` se mantiene como etiqueta de DNMTools y no como mutación confirmada.
+
+```powershell
+Rscript --vanilla scripts/14_test_explore_cpgx.R
+```
+
+En FinisTerrae III, desde la raíz del clon y con R 4.0.4 disponible:
+
+```bash
+sbatch --time=02:00:00 --mem=4G scripts/explore_cpgx_ft3.slurm "/ruta/a/entrada" "/ruta/a/salida_nueva"
+```
+
+La carpeta de salida debe ser nueva. Los detalles de salidas, invariantes,
+pruebas y recursos están en [docs/pruebas.md](docs/pruebas.md).

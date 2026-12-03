@@ -52,4 +52,5 @@ rsconnect/
 # Logs de ejecuciones en CESGA
 /qc-dnmtools-*.log
 /validate-dnmtools-*.log
+/explore-cpgx-*.log
 /slurm-*.out

@@ -213,3 +213,6 @@ Estas hipótesis no están demostradas por esta auditoría.
 ## Conclusión
 
 El origen determinista de la etiqueta está identificado, pero la explicación del predominio observado en los archivos del proyecto no lo está. La evidencia disponible permite afirmar cómo se calcula y propaga `x`, pero no permite todavía inferir por qué aparece en entre el 99,81 % y el 99,90 % de los registros ni justificar la exclusión o reclasificación de esos sitios.
+Los recursos y resultados de la ejecución real del validador (`12299959`) se
+documentan en [docs/pruebas.md](pruebas.md), que es la referencia operativa del
+job y de su informe TSV.

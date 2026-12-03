@@ -562,3 +562,59 @@ los siguientes valores de tiempo y memoria. La ejecución en Slurm requiere
 el CESGA; la prueba local verifica el cálculo y el comando de R. También se
 comprobó el script con Bash y R locales: tres archivos en secuencia, rutas
 con espacios y parada en el segundo archivo inválido sin procesar el tercero.
+## Caracterización exploratoria de CpGx
+
+[explore_cpgx.R](../scripts/explore_cpgx.R) procesa exactamente nueve archivos
+`*_sym_CpG.meth.gz` en una única pasada sincronizada por bloques. En cada bloque
+comprueba `chr`, `position0` y `strand` frente al primer archivo y actualiza
+contadores vectorizados, matrices de contingencia, histogramas dispersos de
+cobertura y tablas cromosómicas. No conserva registros individuales en memoria,
+no filtra coberturas, no reclasifica `CpGx` y no reconstruye conteos de
+metilación.
+
+Las categorías de contexto son `CpG` exacto, `CpGx` y otros contextos. Los
+contextos inesperados se escriben en `unexpected_contexts.tsv`. Las salidas
+principales son `run_metadata.tsv`, `coordinate_audit.tsv`,
+`sample_marginals.tsv`, `presence_distribution.tsv`,
+`pairwise_concordance.tsv`, `independence_reference_k.tsv`,
+`coverage_context.tsv`, `chromosome_context.tsv`,
+`chromosome_coverage_context.tsv`, `sample_summary.tsv`, `unexpected_contexts.tsv`
+y `invariants.tsv`.
+
+En `coverage_context.tsv`, `pct_cpgx_of_cpg_total` y
+`pct_cpg_exact_of_cpg_total` usan como denominador `CpG + CpGx` dentro de la
+muestra y el intervalo. `pct_context_of_all` usa todos los contextos presentes.
+En `chromosome_context.tsv`, los porcentajes análogos usan `CpG + CpGx` dentro
+de la muestra y el cromosoma. Denominadores nulos se representan como `NA`.
+
+La columna `jaccard_independence_reference` es una referencia calculada a partir
+de las proporciones marginales, no una esperanza exacta del Jaccard observado.
+El acuerdo total de referencia se calcula como
+`p_i*p_j + (1-p_i)*(1-p_j)`. La distribución de 0–9 muestras usa una
+Poisson-binomial y se verifica que sus probabilidades suman uno con tolerancia
+`1e-10`.
+
+La publicación es transaccional: la carpeta de salida debe ser nueva, todos los
+TSV se calculan en una carpeta temporal y solo se renombra al final si las
+invariantes pasan. Un fallo no deja resultados analíticos publicados.
+
+La prueba sintética cubre bloques pequeños, límites de cobertura, presencia,
+Jaccard e independencia, la tabla cruzada cromosoma-cobertura-contexto,
+contextos inesperados, denominadores nulos y el rechazo de una salida existente:
+
+```powershell
+Rscript --vanilla scripts/14_test_explore_cpgx.R
+```
+
+El lanzador para FinisTerrae III solicita una CPU y los recursos iniciales
+aprobados:
+
+```bash
+sbatch --time=02:00:00 --mem=4G scripts/explore_cpgx_ft3.slurm "/ruta/a/entrada" "/ruta/a/salida_nueva"
+```
+
+Los logs `explore-cpgx-<jobid>.log` están excluidos por `.gitignore`. La
+ejecución real del validador con job `12299959`, incluidos sus recursos, MaxRSS
+y resultados, está documentada en esta sección de `docs/pruebas.md`; la
+auditoría metodológica correspondiente se mantiene en
+[auditoria_dnmtools_CpGx.md](auditoria_dnmtools_CpGx.md).
