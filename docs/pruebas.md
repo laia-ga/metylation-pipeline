@@ -458,6 +458,44 @@ posiciones dentro de cada cromosoma, límites base 0 (`0 <= position0 < length`)
 y que todos los registros estén en `+`. No filtra cobertura ni elimina
 registros.
 
+### Ejecucion real del validador DNMTools en FinisTerrae III
+
+El validador se ejecuto satisfactoriamente sobre los nueve archivos reales del
+proyecto EMN en FinisTerrae III:
+
+| Campo | Resultado |
+| --- | --- |
+| Job ID | `12299959` |
+| Fecha | `03/12/2026` |
+| R | `4.0.4` |
+| Estado | `COMPLETED` |
+| ExitCode | `0:0` |
+| Tiempo | `00:23:41` |
+| RAM solicitada | `1 GB` |
+| MaxRSS | `454564 K` (aprox. `444 MiB`) |
+| Muestras | `9` |
+| Registros por muestra | `27.999.103` |
+| Registros procesados | `251.991.927` |
+
+El informe generado fue
+`results/validation_dnmtools_primera_pasada/dnmtools_validation.tsv`. Las
+nueve muestras presentan `TRUE` en `chromosome_headers_identical`,
+`coordinates_identical`, `positions_ordered`, `positions_in_bounds`,
+`all_positive_strand` y `overall_ok`; `duplicate_coordinates` es `FALSE`,
+`duplicate_check_complete` es `TRUE`, y `error` y `limitation` estan vacios en
+todos los registros.
+
+La primera ejecucion, el job `12299559`, fallo por el reconocimiento incorrecto
+de cabeceras cromosomicas sin prefijo `chr`. El problema se resolvio con la
+aceptacion de cabeceras como `#1 longitud`, el orden cromosomico definido por
+la cabecera y las pruebas de regresion posteriores, que reproducen el formato
+real y la transicion de cromosomas `9` a `10`.
+
+Esta validacion demuestra la compatibilidad estructural de las muestras: sus
+cabeceras, coordenadas, orden, limites y hebras son consistentes. No confirma
+por si sola la identidad exacta del genoma de referencia ni la interpretacion
+biologica de `CpGx`.
+
 La implementacion acepta las cabeceras reales `#1 longitud` y tambien
 `#chr1 longitud`. El orden cromosomico se toma de la cabecera, por lo que la
 transicion `9` a `10` no se compara lexicograficamente. Los bloques contienen

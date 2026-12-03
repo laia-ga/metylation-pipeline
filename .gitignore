@@ -48,3 +48,8 @@ rsconnect/
 # Datos y resultados locales
 /data/
 /results/
+
+# Logs de ejecuciones en CESGA
+/qc-dnmtools-*.log
+/validate-dnmtools-*.log
+/slurm-*.out
