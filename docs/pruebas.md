@@ -446,6 +446,35 @@ salida, el nombre del archivo y el error registrado.
 
 ### Envío a FinisTerrae III
 
+## Validación de archivos DNMTools simetrizados
+
+[validate_dnmtools.R](../scripts/validate_dnmtools.R) reutiliza el lector base
+existente para validar los seis campos de cada registro, pero conserva y
+compara las cabeceras cromosómicas. Lee todos los archivos sincronizadamente
+por bloques, de modo que no carga simultáneamente ningún archivo completo.
+Compara `chr`, `position0` y `strand` en el mismo orden e ignora `context`,
+porque `CpG/CpGx` puede variar. También comprueba duplicados, orden de
+posiciones dentro de cada cromosoma, límites base 0 (`0 <= position0 < length`)
+y que todos los registros estén en `+`. No filtra cobertura ni elimina
+registros.
+
+```powershell
+Rscript --vanilla scripts/13_test_validate_dnmtools.R
+Rscript --vanilla scripts/validate_dnmtools.R carpeta_con_meth salida.tsv 100000
+```
+
+La prueba cubre un caso positivo y casos negativos de duplicado, hebra negativa,
+límite cromosómico y cabecera discordante. El lanzador para FinisTerrae III es
+[validate_dnmtools_ft3.slurm](../scripts/validate_dnmtools_ft3.slurm):
+
+```bash
+sbatch --time=00:30:00 --mem=4G scripts/validate_dnmtools_ft3.slurm "/ruta/a/entrada" "/ruta/a/salida"
+```
+
+Busca `*_sym_CpG.meth.gz` en el primer nivel y escribe
+`dnmtools_validation.tsv` en la carpeta de salida. El trabajo termina con
+código no cero si alguna comprobación falla.
+
 Desde la raíz del clon actualizado, con el entorno R ya cargado y `Rscript`
 en `PATH` (el mismo entorno que se usó en la inspección real):
 

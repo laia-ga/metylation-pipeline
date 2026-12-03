@@ -103,3 +103,18 @@ para ambos contextos, mediana de cobertura y porcentajes retenidos con
 sus métricas son `NA`. El comando informa cuántos TSV resumió. La prueba con
 dos TSV sintéticos (uno sin `CpGx`) se ejecuta con
 `Rscript --vanilla scripts/12_test_summarize_qc_dnmtools.R`.
+
+## Validar archivos DNMTools simetrizados
+
+La validación de los `.meth.gz` se ejecuta por bloques y compara las claves
+`cromosoma + posición base 0 + hebra`, sin incluir `CpG/CpGx`. Comprueba
+cabeceras cromosómicas, coordenadas en el mismo orden, duplicados, orden por
+cromosoma, límites de la cabecera y hebra positiva. Para nueve archivos en
+FinisTerrae III:
+
+```bash
+sbatch --time=00:30:00 --mem=4G scripts/validate_dnmtools_ft3.slurm "/ruta/a/entrada" "/ruta/a/salida"
+```
+
+El informe queda en `dnmtools_validation.tsv`; la prueba sintética se ejecuta
+con `Rscript --vanilla scripts/13_test_validate_dnmtools.R`.
