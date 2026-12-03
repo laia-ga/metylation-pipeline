@@ -117,4 +117,6 @@ sbatch --time=00:30:00 --mem=4G scripts/validate_dnmtools_ft3.slurm "/ruta/a/ent
 ```
 
 El informe queda en `dnmtools_validation.tsv`; la prueba sintética se ejecuta
-con `Rscript --vanilla scripts/13_test_validate_dnmtools.R`.
+con `Rscript --vanilla scripts/13_test_validate_dnmtools.R`. La validación es
+compatible con R 4.0.4, cuenta bloques por registros de datos y deja explícita
+la limitación de duplicados no demostrables en archivos desordenados.

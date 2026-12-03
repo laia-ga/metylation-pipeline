@@ -458,6 +458,18 @@ posiciones dentro de cada cromosoma, límites base 0 (`0 <= position0 < length`)
 y que todos los registros estén en `+`. No filtra cobertura ni elimina
 registros.
 
+La implementacion acepta las cabeceras reales `#1 longitud` y tambien
+`#chr1 longitud`. El orden cromosomico se toma de la cabecera, por lo que la
+transicion `9` a `10` no se compara lexicograficamente. Los bloques contienen
+exactamente el numero pedido de registros de datos; comentarios y lineas vacias
+no consumen el limite y los excedentes pasan al bloque siguiente.
+
+Si el archivo esta desordenado o tiene un fallo de lectura, el informe usa
+`duplicate_coordinates=NA`, `duplicate_check_complete=FALSE` y explica la
+limitacion en `limitation`; no certifica una ausencia de duplicados que no
+pueda demostrarse. Los errores se conservan en `error` cuando es posible
+generar el informe.
+
 ```powershell
 Rscript --vanilla scripts/13_test_validate_dnmtools.R
 Rscript --vanilla scripts/validate_dnmtools.R carpeta_con_meth salida.tsv 100000
