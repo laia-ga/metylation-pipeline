@@ -90,3 +90,16 @@ continuar y repite la verificación para cada archivo. Cualquier error detiene
 el trabajo; el log `qc-dnmtools-<jobid>.log` contiene la ruta del archivo y el
 error. Los detalles de las métricas y las salidas están en
 [docs/pruebas.md](docs/pruebas.md#qc-dnmtools-por-bloques-prueba-11).
+
+Para resumir todos los `*.qc.tsv` de una carpeta, con una fila por archivo:
+
+```powershell
+Rscript --vanilla scripts/summarize_qc_dnmtools.R results results/dnmtools_qc_summary.tsv
+```
+
+La salida incluye los conteos de `CpG` y `CpGx`, el porcentaje de `CpGx` y,
+para ambos contextos, mediana de cobertura y porcentajes retenidos con
+`coverage >= 5`, `>= 10` y `>= 20`. Si falta un contexto, su conteo es `0` y
+sus métricas son `NA`. El comando informa cuántos TSV resumió. La prueba con
+dos TSV sintéticos (uno sin `CpGx`) se ejecuta con
+`Rscript --vanilla scripts/12_test_summarize_qc_dnmtools.R`.

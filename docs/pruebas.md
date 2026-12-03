@@ -350,6 +350,31 @@ Rscript --vanilla scripts/10_test_dnmtools.R
 
 ## QC DNMTools por bloques (prueba 11)
 
+### Resumen de los TSV de QC
+
+[summarize_qc_dnmtools.R](../scripts/summarize_qc_dnmtools.R) recibe la carpeta
+con resultados y la ruta de un TSV de salida. Lee los archivos `*.qc.tsv` del
+primer nivel y escribe una fila por archivo. Usa las columnas generadas por
+`run_qc_dnmtools.R`: cuenta `CpG` y `CpGx`, calcula el porcentaje de `CpGx`
+sobre ambos y conserva, para cada contexto, la mediana de cobertura y los
+porcentajes con cobertura `>=5`, `>=10` y `>=20`. Un contexto ausente tiene
+recuento `0` y métricas `NA`. El mensaje final contiene `TSV resumidos: N` para
+hacer visible si el lote está incompleto.
+
+Comando de producción:
+
+```powershell
+Rscript --vanilla scripts/summarize_qc_dnmtools.R results results/dnmtools_qc_summary.tsv
+```
+
+La prueba usa dos TSV sintéticos, uno con `CpG` y otro sin `CpGx`, y comprueba
+los `NA` del contexto ausente, los conteos, la mediana, los porcentajes y el
+recuento de dos archivos:
+
+```powershell
+Rscript --vanilla scripts/12_test_summarize_qc_dnmtools.R
+```
+
 [run_qc_dnmtools.R](../scripts/run_qc_dnmtools.R) recibe un `.meth.gz`, un TSV
 de salida y, opcionalmente, las líneas por bloque (por defecto 100000).
 La carpeta de salida debe existir. Solo requiere R base; usar `--vanilla`
