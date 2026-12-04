@@ -54,7 +54,45 @@ expected_poisson_binomial <- function(p) {
   out
 }
 
-percent_or_na <- function(num, den) ifelse(den == 0, NA_real_, 100 * num / den)
+percent_or_na <- function(num, den) {
+  n_num <- length(num); n_den <- length(den)
+  if (n_num == 0L || n_den == 0L) {
+    if (n_num == n_den) return(numeric())
+    stop("num y den deben tener longitudes compatibles.", call. = FALSE)
+  }
+  if (!(n_num == n_den || n_num == 1L || n_den == 1L))
+    stop("num y den deben tener longitudes compatibles.", call. = FALSE)
+
+  n_out <- max(n_num, n_den)
+  num <- rep(num, length.out = n_out)
+  den <- rep(den, length.out = n_out)
+  out <- 100 * num / den
+  out[is.na(den) | den == 0] <- NA_real_
+  out
+}
+
+reference_percent_for_invariant <- function(num, den) {
+  n_out <- max(length(num), length(den))
+  num <- rep(num, length.out = n_out)
+  den <- rep(den, length.out = n_out)
+  expected <- 100 * num / den
+  expected[is.na(den) | den == 0] <- NA_real_
+  expected
+}
+
+equal_with_tolerance <- function(actual, expected, tolerance = 1e-10) {
+  if (length(actual) != length(expected)) return(FALSE)
+  same_na <- is.na(actual) == is.na(expected)
+  all(same_na & (is.na(actual) | abs(actual - expected) <= tolerance))
+}
+
+percent_coherent <- function(pct, num, den, tolerance = 1e-10) {
+  equal_with_tolerance(pct, reference_percent_for_invariant(num, den), tolerance)
+}
+
+percent_bounds_ok <- function(x, tolerance = 1e-10) {
+  all(is.na(x) | (is.finite(x) & x >= -tolerance & x <= 100 + tolerance))
+}
 
 write_tsv <- function(x, path) {
   write.table(x, path, sep = "\t", quote = FALSE, row.names = FALSE,
@@ -185,8 +223,24 @@ analyse_cpgx <- function(input_dir, output_dir, block_size = 100000L) {
   expected_margins <- marginal[, c("sample", "n_cpg", "n_cpgx")]
   cov_ok <- all(cov_margins$n_records[cov_margins$context == "CpG"] == expected_margins$n_cpg[match(cov_margins$sample[cov_margins$context == "CpG"], expected_margins$sample)]) && all(cov_margins$n_records[cov_margins$context == "CpGx"] == expected_margins$n_cpgx[match(cov_margins$sample[cov_margins$context == "CpGx"], expected_margins$sample)])
   chr_ok <- all(chr_margins$n_records[chr_margins$context == "CpG"] == expected_margins$n_cpg[match(chr_margins$sample[chr_margins$context == "CpG"], expected_margins$sample)]) && all(chr_margins$n_records[chr_margins$context == "CpGx"] == expected_margins$n_cpgx[match(chr_margins$sample[chr_margins$context == "CpGx"], expected_margins$sample)])
+  marginal_pct_ok <- percent_coherent(marginal$pct_cpg, marginal$n_cpg, marginal$n_loci) && percent_coherent(marginal$pct_cpgx, marginal$n_cpgx, marginal$n_loci)
+  presence_pct_ok <- percent_coherent(presence_table$pct_loci, presence_table$n_loci, rep(n, nrow(presence_table)))
+  cov_cpgx_num <- vapply(seq_len(nrow(coverage)), function(i) { z <- coverage$sample[[i]]; b <- coverage$coverage_bin[[i]]; sum(coverage$n_records[coverage$sample == z & coverage$coverage_bin == b & coverage$context == "CpGx"]) }, numeric(1))
+  cov_cpg_num <- vapply(seq_len(nrow(coverage)), function(i) { z <- coverage$sample[[i]]; b <- coverage$coverage_bin[[i]]; sum(coverage$n_records[coverage$sample == z & coverage$coverage_bin == b & coverage$context == "CpG"]) }, numeric(1))
+  coverage_pct_ok <- percent_coherent(coverage$pct_context_of_all, coverage$n_records, coverage$n_all_contexts) && percent_coherent(coverage$pct_of_cpg_total, coverage$n_records, coverage$n_cpg_total) && percent_coherent(coverage$pct_cpgx_of_cpg_total, cov_cpgx_num, coverage$n_cpg_total) && percent_coherent(coverage$pct_cpg_exact_of_cpg_total, cov_cpg_num, coverage$n_cpg_total)
+  chr_cpgx_num <- vapply(seq_len(nrow(chromosome)), function(i) { z <- chromosome$sample[[i]]; ch <- chromosome$chromosome[[i]]; sum(chromosome$n_records[chromosome$sample == z & chromosome$chromosome == ch & chromosome$context == "CpGx"]) }, numeric(1))
+  chr_cpg_num <- vapply(seq_len(nrow(chromosome)), function(i) { z <- chromosome$sample[[i]]; ch <- chromosome$chromosome[[i]]; sum(chromosome$n_records[chromosome$sample == z & chromosome$chromosome == ch & chromosome$context == "CpG"]) }, numeric(1))
+  chromosome_pct_ok <- percent_coherent(chromosome$pct_context_of_cpg_total, chromosome$n_records, chromosome$n_cpg_total) && percent_coherent(chromosome$pct_cpgx_of_cpg_total, chr_cpgx_num, chromosome$n_cpg_total) && percent_coherent(chromosome$pct_cpg_exact_of_cpg_total, chr_cpg_num, chromosome$n_cpg_total)
+  percentage_bounds_ok <- all(vapply(list(marginal$pct_cpg, marginal$pct_cpgx, presence_table$pct_loci, coverage$pct_context_of_all, coverage$pct_of_cpg_total, coverage$pct_cpgx_of_cpg_total, coverage$pct_cpg_exact_of_cpg_total, chromosome$pct_context_of_cpg_total, chromosome$pct_cpgx_of_cpg_total, chromosome$pct_cpg_exact_of_cpg_total), percent_bounds_ok, logical(1)))
+  pair_observed_ok <- equal_with_tolerance(pairwise$observed_agreement, (pairwise$n11 + pairwise$n00) / n)
+  pair_expected_ok <- equal_with_tolerance(pairwise$expected_agreement_independence, ((pairwise$n11 + pairwise$n10) / n) * ((pairwise$n11 + pairwise$n01) / n) + (1 - (pairwise$n11 + pairwise$n10) / n) * (1 - (pairwise$n11 + pairwise$n01) / n))
+  pair_jaccard_den <- pairwise$n11 + pairwise$n10 + pairwise$n01
+  pair_jaccard_expected <- pairwise$n11 / pair_jaccard_den
+  pair_jaccard_expected[pair_jaccard_den == 0] <- NA_real_
+  pair_jaccard_ok <- equal_with_tolerance(pairwise$jaccard, pair_jaccard_expected)
+  independence_probabilities_ok <- all(independent_k$probability_independence >= -1e-10 & independent_k$probability_independence <= 1 + 1e-10)
   zero_den_ok <- is.na(percent_or_na(0, 0))
-  invariants <- data.frame(invariant = c("marginals_vs_coverage", "marginals_vs_chromosome", "presence_sums_to_n", "pair_contingencies_sum_to_n", "poisson_binomial_sums_to_one", "zero_denominators_are_NA", "unexpected_contexts_explicit"), passed = c(cov_ok, chr_ok, all(vapply(by_k, sum, numeric(1)) == n), all(pairwise$n11 + pairwise$n10 + pairwise$n01 + pairwise$n00 == n), all(abs(tapply(independent_k$probability_independence, independent_k$context_set, sum) - 1) < 1e-10), zero_den_ok, TRUE), stringsAsFactors = FALSE)
+  invariants <- data.frame(invariant = c("marginals_vs_coverage", "marginals_vs_chromosome", "presence_sums_to_n", "pair_contingencies_sum_to_n", "poisson_binomial_sums_to_one", "zero_denominators_are_NA", "unexpected_contexts_explicit", "marginal_percentages_coherent", "presence_percentages_coherent", "coverage_percentages_coherent", "chromosome_percentages_coherent", "percentage_bounds", "pair_observed_agreement_coherent", "pair_expected_agreement_coherent", "pair_jaccard_coherent", "independence_probabilities_valid"), passed = c(cov_ok, chr_ok, all(vapply(by_k, sum, numeric(1)) == n), all(pairwise$n11 + pairwise$n10 + pairwise$n01 + pairwise$n00 == n), all(abs(tapply(independent_k$probability_independence, independent_k$context_set, sum) - 1) < 1e-10), zero_den_ok, TRUE, marginal_pct_ok, presence_pct_ok, coverage_pct_ok, chromosome_pct_ok, percentage_bounds_ok, pair_observed_ok, pair_expected_ok, pair_jaccard_ok, independence_probabilities_ok), stringsAsFactors = FALSE)
   if (!all(invariants$passed)) stop("Falló una invariante analítica.", call. = FALSE)
   meta <- data.frame(key = c("analysis", "R_version", "pipeline_version", "block_size", "n_samples", "n_loci", "input_pattern"), value = c("explore_cpgx", paste(R.version$major, R.version$minor, sep = "."), pipeline_version(), block_size, 9L, n, "*_sym_CpG.meth.gz"), stringsAsFactors = FALSE)
   write_tsv(meta, file.path(tmp, "run_metadata.tsv")); write_tsv(audit, file.path(tmp, "coordinate_audit.tsv")); write_tsv(sample_summary, file.path(tmp, "sample_summary.tsv")); write_tsv(marginal, file.path(tmp, "sample_marginals.tsv")); write_tsv(presence_table, file.path(tmp, "presence_distribution.tsv")); write_tsv(pairwise, file.path(tmp, "pairwise_concordance.tsv")); write_tsv(independent_k, file.path(tmp, "independence_reference_k.tsv")); write_tsv(coverage, file.path(tmp, "coverage_context.tsv")); write_tsv(chromosome, file.path(tmp, "chromosome_context.tsv")); write_tsv(chrom_cov, file.path(tmp, "chromosome_coverage_context.tsv")); write_tsv(unexpected_table, file.path(tmp, "unexpected_contexts.tsv")); write_tsv(invariants, file.path(tmp, "invariants.tsv"))

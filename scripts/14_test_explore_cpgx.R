@@ -22,7 +22,12 @@ probar_exploracion_cpgx <- function() {
   stopifnot(identical(obtenido, salida), dir.exists(salida))
   inv <- read.delim(file.path(salida, "invariants.tsv"), sep = "\t", stringsAsFactors = FALSE)
   stopifnot(all(inv$passed), all(read.delim(file.path(salida, "presence_distribution.tsv"), sep = "\t")$n_loci %in% c(1, 2, 0)))
+  marginal <- read.delim(file.path(salida, "sample_marginals.tsv"), sep = "\t", stringsAsFactors = FALSE)
+  stopifnot(all.equal(marginal$pct_cpg, c(rep(50, 4), rep(75, 4), 50), tolerance = 1e-10),
+            all.equal(marginal$pct_cpgx, c(rep(50, 4), rep(25, 5)), tolerance = 1e-10))
   presencia <- read.delim(file.path(salida, "presence_distribution.tsv"), sep = "\t", stringsAsFactors = FALSE)
+  stopifnot(all.equal(presencia$pct_loci, 100 * presencia$n_loci / 4, tolerance = 1e-10),
+            length(unique(presencia$pct_loci[presencia$context_set == "cpgx"])) > 1L)
   stopifnot(sum(presencia$n_loci[presencia$context_set == "cpgx"]) == 4,
             any(presencia$n_cpgx_samples == 9 & presencia$n_loci == 1),
             any(presencia$n_cpgx_samples == 4 & presencia$n_loci == 1),

@@ -606,6 +606,60 @@ contextos inesperados, denominadores nulos y el rechazo de una salida existente:
 Rscript --vanilla scripts/14_test_explore_cpgx.R
 ```
 
+### Corrección de porcentajes y regresiones
+
+En la primera ejecución real del módulo exploratorio sobre nueve muestras de
+FinisTerrae III se observó que `pct_cpg` y `pct_cpgx` de
+`sample_marginals.tsv` repetían el porcentaje de la primera muestra, y que
+`pct_loci` de `presence_distribution.tsv` repetía el porcentaje de la primera
+fila de cada `context_set`. Los recuentos eran distintos y las siete
+invariantes existentes seguían siendo `TRUE` porque comprobaban recuentos,
+contingencias y normalizaciones, pero no la reconstrucción fila a fila de los
+porcentajes.
+
+La causa era `percent_or_na()`: `ifelse(den == 0, ...)` recibía una condición
+escalar cuando el denominador era escalar, por lo que `ifelse()` devolvía un
+único elemento y el `data.frame` lo reciclaba. La función se corrigió para
+reciclar explícitamente numerador y denominador solo cuando sus longitudes son
+compatibles, devolver `NA` para denominadores cero o `NA`, conservar vectores
+vacíos compatibles y rechazar longitudes incompatibles.
+
+Las salidas directamente afectadas son `sample_marginals.tsv` y
+`presence_distribution.tsv`. Los cálculos de `coverage_context.tsv` y
+`chromosome_context.tsv` también quedaron cubiertos por invariantes fila a
+fila. `pairwise_concordance.tsv` e `independence_reference_k.tsv` no usan el
+helper, pero ahora se comprueban sus fórmulas, rangos y normalización.
+
+Las regresiones unitarias se ejecutan con:
+
+```powershell
+Rscript --vanilla scripts/15_test_percent_or_na.R
+```
+
+Cubren numeradores y denominadores escalares o vectoriales, ceros y `NA`
+intercalados, vectores vacíos y longitudes incompatibles. Incluyen además una
+comprobación mutante de la implementación original para demostrar que el caso
+vectorial habría fallado antes de la corrección. La prueba de integración de
+[`14_test_explore_cpgx.R`](../scripts/14_test_explore_cpgx.R) ahora exige
+porcentajes diferentes entre muestras y filas y verifica sus valores esperados.
+
+Estado de validación de esta corrección:
+
+- Superados con R 4.6.2: `15_test_percent_or_na.R`, `14_test_explore_cpgx.R`
+  y los tests sintéticos 02, 03, 04, 05, 07, 08, 10, 11, 12 y 13.
+- Los tests 06 y 09 no se completaron en el entorno local por problemas al
+  lanzar subprocesos R y por permisos del caché global de `renv`.
+- Sigue pendiente validar con R 4.0.4 en CESGA/FinisTerrae III.
+- Los resultados reales de la primera pasada no se modificaron y deben
+  regenerarse después de revisar esta corrección.
+
+Las nuevas invariantes de `invariants.tsv` comprueban coherencia porcentual
+fila a fila, límites `[0, 100]`, acuerdo observado y esperado, Jaccard e
+intervalos de probabilidad, usando tolerancia `1e-10` para valores decimales.
+No se modifican los datos originales ni los resultados de la ejecución real;
+la validación sobre esos datos queda pendiente de una nueva ejecución
+explícita.
+
 El lanzador para FinisTerrae III solicita una CPU y los recursos iniciales
 aprobados:
 
