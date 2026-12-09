@@ -672,3 +672,126 @@ ejecución real del validador con job `12299959`, incluidos sus recursos, MaxRSS
 y resultados, está documentada en esta sección de `docs/pruebas.md`; la
 auditoría metodológica correspondiente se mantiene en
 [auditoria_dnmtools_CpGx.md](auditoria_dnmtools_CpGx.md).
+
+## QC exploratorio de valores de metilación
+
+[`qc_methylation.R`](../scripts/qc_methylation.R) procesa cada archivo
+`*_sym_CpG.meth.gz` independientemente y por bloques. No exige nueve muestras ni
+sincroniza coordenadas entre archivos. Reutiliza el lector y validador de
+DNMTools por bloques de [`validate_dnmtools.R`](../scripts/validate_dnmtools.R),
+los intervalos de cobertura y los acumuladores auxiliares de
+[`explore_cpgx.R`](../scripts/explore_cpgx.R). Solo usa R base.
+
+Para cada muestra se generan tres conjuntos de contexto: `CpG`, `CpGx` y
+`both` (`CpG + CpGx`). `CpGx` conserva su etiqueta original y no se interpreta
+como mutación confirmada. Los contextos distintos de esos dos se excluyen de
+las estadísticas principales y se notifican en `unexpected_contexts.tsv`.
+
+La cobertura cero se cuenta, pero se excluye de todas las estadísticas de
+metilación. En particular, no se interpreta como valor de metilación cero.
+Las proporciones de valores exactos `0`, intermedios (`0 < fraction < 1`) y
+exactos `1` usan como denominador los registros con cobertura positiva. El
+porcentaje de cobertura cero usa como denominador todos los registros del
+contexto. Si un grupo no tiene cobertura positiva, sus medias y porcentajes de
+categorías son `NA`.
+
+La media por locus es la media aritmética de `methylation_fraction` entre
+loci cubiertos. La media ponderada es
+`sum(methylation_fraction * coverage) / sum(coverage)` y representa el peso de
+las lecturas; se documenta como aproximación cuando las fracciones de entrada
+están redondeadas. Los histogramas usan intervalos fijos de anchura `0.01`,
+con `exact_0` y `exact_1` separados explícitamente. No se calculan medianas de
+metilación ni estadísticas por cromosoma en este módulo.
+
+Las salidas son:
+
+- `sample_methylation_summary.tsv`: una fila por muestra y contexto, con
+  conteos, cobertura, medias y categorías;
+- `methylation_distribution.tsv`: histograma por muestra y contexto;
+- `methylation_by_coverage.tsv`: las mismas estadísticas por intervalo de
+  cobertura (`0`, `1_4`, `5_9`, `10_19`, `20_49`, `50_99`, `ge100`);
+- `methylation_distribution_by_coverage.tsv`: histograma estratificado por
+  contexto e intervalo de cobertura;
+- `unexpected_contexts.tsv`: contextos no pertenecientes a `CpG` o `CpGx`;
+- `run_metadata.tsv`: versión de R, tamaño de bloque, definición de bins y
+  denominadores;
+- `invariants.tsv`: comprobaciones independientes de particiones, sumas,
+  porcentajes y coherencia `both = CpG + CpGx`.
+
+La prueba sintética [`16_test_qc_methylation.R`](../scripts/16_test_qc_methylation.R)
+comprueba medias ponderadas y no ponderadas con valores calculados
+independientemente, cobertura cero, grupos sin cobertura positiva, categorías,
+lÃ­mites de bins, coherencia entre contextos, contextos inesperados, una y
+varias muestras, varios tamaños de bloque, porcentajes vectoriales, entradas
+inválidas y publicación transaccional:
+
+```powershell
+Rscript --vanilla scripts/16_test_qc_methylation.R
+```
+
+### RevisiÃ³n crÃ­tica previa al commit
+
+Se revisaron [`qc_methylation.R`](../scripts/qc_methylation.R) y
+[`16_test_qc_methylation.R`](../scripts/16_test_qc_methylation.R), y se
+ejecutaron las pruebas sintÃ©ticas relacionadas con R 4.6.2 local:
+
+| Prueba | Resultado |
+| --- | --- |
+| `10_test_dnmtools.R` | OK |
+| `11_test_qc_dnmtools.R` | OK |
+| `12_test_summarize_qc_dnmtools.R` | OK |
+| `13_test_validate_dnmtools.R` | OK |
+| `14_test_explore_cpgx.R` | OK |
+| `15_test_percent_or_na.R` | OK |
+| `16_test_qc_methylation.R` | OK |
+
+### Estado final de la correcciÃ³n
+
+Las dos correcciones aprobadas quedan aplicadas: las invariantes usan una
+referencia independiente y el contrato estructural de entradas simetrizadas se
+comprueba antes de publicar resultados. Las pruebas negativas de medias,
+porcentajes, histogramas y estructura pasan. Este estado sustituye cualquier
+nota anterior de puntos pendientes en esta secciÃ³n.
+| `git diff --check` | OK; solo aviso de conversiÃ³n LF/CRLF de Git en este entorno |
+
+La correcciÃ³n posterior a esta revisiÃ³n aÃ±adiÃ³ una referencia independiente
+por bloque para medias, denominadores, categorÃ­as e histogramas, y comprobÃ³
+las mismas estadÃ­sticas por intervalo de cobertura. TambiÃ©n aÃ±adiÃ³ pruebas
+negativas que alteran deliberadamente una media, un porcentaje o un recuento
+histogramado; las tres son rechazadas por las invariantes.
+
+El mÃ³dulo ahora rechaza archivos simetrizados desordenados, fuera de rango o
+con hebra negativa antes de publicar resultados. La hebra positiva es un
+requisito explÃ­cito del contrato `*_sym_CpG.meth.gz`; no se presenta como una
+regla para cualquier formato DNMTools genÃ©rico.
+
+La prueba nueva comprueba medias independientes por locus y ponderada,
+cobertura cero, grupos sin cobertura positiva, extremos y bins, coherencia de
+`CpG`, `CpGx` y `both`, contextos inesperados, una y varias muestras,
+varios tamaÃ±os de bloque, porcentajes vectoriales, entradas invÃ¡lidas y
+publicaciÃ³n transaccional.
+
+La revisiÃ³n inicial detectÃ³ dos puntos pendientes antes del commit; ambos se
+resolvieron posteriormente y se volvieron a probar:
+del mÃ³dulo comparan principalmente tablas derivadas con los mismos
+acumuladores internos y no verifican de forma independiente las fÃ³rmulas de
+las medias; ademÃ¡s, el mÃ³dulo actualiza el estado estructural del lector, pero
+no falla al finalizar si ese estado marca archivo desordenado, coordenadas
+fuera de rango o hebra negativa. Estos puntos no se modificaron durante la
+revisiÃ³n; deben resolverse y probarse antes de considerar definitivo el
+mÃ³dulo.
+
+No se ejecutaron datos reales ni se creÃ³ el lanzador SLURM propuesto. La
+certificaciÃ³n efectiva con R 4.0.4 en CESGA queda pendiente.
+
+Resultado local real: **superado** con `R 4.6.2` (`Rscript.exe`), sin paquetes
+
+Estado final de la revisiÃƒÂ³n: las dos correcciones aprobadas quedan aplicadas
+en el cÃƒÂ³digo y verificadas por las pruebas negativas de medias, porcentajes,
+histogramas y estructura. No se ejecutaron datos reales ni se realizÃƒÂ³ commit
+o push.
+adicionales. La prueba procesó bloques de 1 y 100 registros y verificó las
+salidas de una entrada con dos muestras, además de casos de cobertura cero y
+entrada inválida. R 4.0.4 no está instalado en este entorno; la ejecución en
+CESGA queda pendiente para certificar la compatibilidad efectiva con esa
+versión.
