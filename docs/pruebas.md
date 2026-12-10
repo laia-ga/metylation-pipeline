@@ -795,3 +795,57 @@ salidas de una entrada con dos muestras, además de casos de cobertura cero y
 entrada inválida. R 4.0.4 no está instalado en este entorno; la ejecución en
 CESGA queda pendiente para certificar la compatibilidad efectiva con esa
 versión.
+
+## Ejecucion real del QC en FinisTerrae III
+
+Esta ejecucion fue realizada por el usuario sobre las nueve muestras reales;
+no se repitio localmente. Commit `a6aefae`, job `12465915`, R `4.0.4`, estado
+`COMPLETED` con exit code `0`, tiempo `01:46:32`, memoria solicitada/utilizada
+`1 GB`/`245,05 MB`, CPU `99,53 %`, bloque `100.000`, y `153/153` invariantes
+superadas. Se procesaron nueve muestras de `27.999.103` registros cada una,
+sin contextos inesperados. Resultados: `results/qc_methylation_primera_pasada`.
+
+## Pruebas del modulo de visualizacion del QC
+
+Se creo [`plot_qc_methylation.R`](../scripts/plot_qc_methylation.R), que lee
+unicamente las cuatro tablas resumidas del QC, usa R base y no relee archivos
+`.meth.gz`. Normaliza por loci con cobertura positiva de cada grupo y deja NA
+los grupos sin observaciones. Las etiquetas genericas (`sample_01`, etc.) se
+asignan por orden lexicografico reproducible de las muestras.
+
+La prueba sintetica [`17_test_plot_qc_methylation.R`](../scripts/17_test_plot_qc_methylation.R)
+se ejecuto localmente con R 4.6.2:
+
+```powershell
+Rscript --vanilla scripts/17_test_plot_qc_methylation.R
+```
+
+Resultado real: **OK**. Genero las 12 figuras esperadas en PDF y PNG,
+comprobo normalizacion global y estratificada, orden de intervalos, cobertura
+cero, grupos vacios, NA, claves repetidas, columnas ausentes y rechazo de
+sobrescritura. Solo aparecieron avisos de locale de R; no hubo errores ni
+dependencias adicionales.
+
+No se ejecutaron datos reales durante esta implementacion ni se creo un script
+SLURM de visualizacion. La compatibilidad efectiva con R 4.0.4 debe
+confirmarse en CESGA; el codigo usa exclusivamente funciones de R base.
+
+## Revision visual del modulo de figuras
+
+Se generaron figuras con datos sinteticos y se inspeccionaron visualmente los
+seis PNG principales: distribucion global, comparacion CpG/CpGx, medias,
+medias por cobertura, extremos y mapa de calor. La primera inspeccion detecto
+ejes duplicados en los histogramas; se corrigio suprimiendo los ejes por
+defecto cuando se dibujan los ejes numericos personalizados. La segunda
+inspeccion confirmo titulos, leyendas, escalas, orden de cobertura, ausencia de
+recortes y orientacion cobertura-fraccion correcta en los mapas de calor.
+
+El entorno no tenia `pdftoppm` ni `pdfinfo`, y el visor integrado no permitio
+abrir el PDF temporal por restricciones de carpeta confiable. Por ello, no se
+afirma una inspeccion directa de paginas PDF; los PDF de figuras simples usan
+el mismo codigo de dibujo que los PNG y el PDF multipagina de mapas usa la
+misma funcion que el PNG-resumen.
+
+En Unix, la generacion PNG usa `cairo-png` y requiere que
+`capabilities("cairo")` sea verdadera. PDF no requiere interfaz grafica ni
+servidor X.
