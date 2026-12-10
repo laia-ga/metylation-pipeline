@@ -491,8 +491,14 @@ plot_qc_methylation <- function(qc_dir, output_dir) {
                    function() plot_means(data$summary, labels))
 
   save_single_plot(file.path(tmp, "methylation_mean_by_coverage"), function() {
-    par(mfrow = c(ceiling(length(samples) / 3), 3), mar = c(4, 4, 2, 1))
+    n_rows <- ceiling(length(samples) / 3)
+    panel_ids <- matrix(seq_len(n_rows * 3), nrow = n_rows, ncol = 3, byrow = TRUE)
+    layout(rbind(panel_ids, rep(n_rows * 3 + 1, 3)),
+           heights = c(rep(1, n_rows), 0.25))
+    par(mar = c(4, 4, 2, 1))
     for (sample in samples) plot_mean_coverage_panel(data$by_coverage, sample, labels[[sample]])
+    par(mar = c(0, 0, 0, 0))
+    draw_context_legend()
   })
 
   save_single_plot(file.path(tmp, "methylation_extremes_by_coverage"), function() {

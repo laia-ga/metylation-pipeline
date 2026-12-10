@@ -893,6 +893,11 @@ arrancar R en Windows. La inspeccion visual de los PNG confirmo margenes,
 leyendas comunes, orientacion y legibilidad. La inspeccion directa de paginas
 PDF continua pendiente por la limitacion indicada arriba.
 
+La figura `methylation_mean_by_coverage` incorpora ahora una leyenda comun
+debajo de los paneles para identificar las lineas CpG y CpGx, con el mismo
+diseño que la comparacion de distribuciones. No se modifican valores,
+escalas ni tablas de QC.
+
 ## Incidencia de caracteres en CESGA
 
 Durante la generacion real con R 4.0.4 aparecieron avisos
