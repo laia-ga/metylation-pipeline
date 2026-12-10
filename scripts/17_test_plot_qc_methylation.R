@@ -40,6 +40,11 @@ run_plot_tests <- function() {
   qc_dir <- file.path(root, "qc")
   qc_methylation(input, qc_dir, block_size = 2L)
   figure_dir <- file.path(root, "figures")
+  before_distribution <- read.delim(file.path(qc_dir, "methylation_distribution.tsv"),
+                                    sep = "\t", stringsAsFactors = FALSE)
+  before_stratified <- read.delim(
+    file.path(qc_dir, "methylation_distribution_by_coverage.tsv"),
+    sep = "\t", stringsAsFactors = FALSE)
   plot_qc_methylation(qc_dir, figure_dir)
 
   expected_files <- c(
@@ -57,6 +62,14 @@ run_plot_tests <- function() {
               "generacion de PDF y PNG")
   expect_true(all(file.info(file.path(figure_dir, expected_files))$size > 0),
               "figuras no vacias")
+  after_distribution <- read.delim(file.path(qc_dir, "methylation_distribution.tsv"),
+                                   sep = "\t", stringsAsFactors = FALSE)
+  after_stratified <- read.delim(
+    file.path(qc_dir, "methylation_distribution_by_coverage.tsv"),
+    sep = "\t", stringsAsFactors = FALSE)
+  expect_true(identical(before_distribution$n_loci, after_distribution$n_loci) &&
+                identical(before_stratified$n_loci, after_stratified$n_loci),
+              "las figuras no modifican las frecuencias")
 
   validated <- validate_plot_inputs(qc_dir)
   distribution <- validated$distribution
@@ -92,9 +105,24 @@ run_plot_tests <- function() {
   expect_true(identical(plot_coverage_bins,
                         c("1_4", "5_9", "10_19", "20_49", "50_99", "ge100")),
               "orden de intervalos de cobertura")
+  expect_true(identical(plot_coverage_labels,
+                        c("1\u20134", "5\u20139", "10\u201319", "20\u201349",
+                          "50\u201399", "\u2265100")),
+              "etiquetas legibles de cobertura")
   expect_true(identical(plot_methylation_bins[1L], "exact_0") &&
                 identical(plot_methylation_bins[length(plot_methylation_bins)], "exact_1"),
               "extremos separados de bins interiores")
+  colors_a <- sample_colors(validated$samples)
+  colors_b <- sample_colors(sort(validated$samples))
+  expect_true(identical(colors_a, colors_b) &&
+                length(unique(colors_a)) == length(validated$samples),
+              "colores deterministas y distintos")
+  expect_true(isTRUE(all.equal(heatmap_transform(c(0, 25, 100)),
+                               sqrt(c(0, 25, 100) / 100))),
+              "transformacion cromatica monotona")
+  reduced_ylim <- mean_ylim(c(0.49, 0.50, 0.51))
+  expect_true(reduced_ylim[1L] > 0 && reduced_ylim[2L] < 1,
+              "rango dinamico para medias cercanas")
 
   # Cobertura cero no entra en las distribuciones ni en sus denominadores.
   zero <- validated$by_coverage[validated$by_coverage$coverage_bin == "0", ]

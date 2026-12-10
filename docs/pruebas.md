@@ -849,3 +849,31 @@ misma funcion que el PNG-resumen.
 En Unix, la generacion PNG usa `cairo-png` y requiere que
 `capabilities("cairo")` sea verdadera. PDF no requiere interfaz grafica ni
 servidor X.
+
+## Revision grafica posterior
+
+Se actualizaron unicamente las representaciones de
+[`plot_qc_methylation.R`](../scripts/plot_qc_methylation.R); no se modificaron
+`qc_methylation.R`, las tablas ni los calculos numericos. Las distribuciones
+ahora conectan bins consecutivos sin suavizado y marcan `exact_0` y `exact_1`
+con simbolos distintos. Se sustituyo `rainbow` por una paleta HCL
+determinista, se adaptaron los limites de la figura de medias al rango
+observado y se mejoraron las etiquetas de cobertura.
+
+Los mapas de calor mantienen una escala comun y aplican unicamente a la
+representacion la transformacion `sqrt(p/100)`, donde `p` es el porcentaje
+original. La leyenda sigue mostrando porcentajes originales, indica la
+transformacion y distingue grupos con frecuencia cero de grupos sin
+observaciones mediante colores diferentes.
+
+La prueba [`17_test_plot_qc_methylation.R`](../scripts/17_test_plot_qc_methylation.R)
+se ejecuto con R 4.6.2 y resulto **OK**. Ademas de las comprobaciones
+anteriores, verifico que las frecuencias no cambian, que colores y etiquetas
+son deterministas, que el rango de medias se amplia dinamicamente y que la
+transformacion cromatica es monotona. Se generaron e inspeccionaron los seis
+PNG sinteticos. No se ejecutaron datos reales.
+
+Limitaciones pendientes: R 4.0.4 no esta instalado localmente, la inspeccion
+directa de paginas PDF sigue limitada por las herramientas disponibles y en
+CESGA la generacion PNG requiere una compilacion de R con
+`capabilities("cairo") == TRUE`.
