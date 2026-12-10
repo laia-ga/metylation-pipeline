@@ -227,7 +227,25 @@ sample_colors <- function(samples) {
   setNames(grDevices::hcl.colors(length(samples), palette = "Dark 3"), samples)
 }
 
-heatmap_transform <- function(percent) sqrt(percent / 100)
+heatmap_transform <- function(percent, max_percent) {
+  scale_max <- if (is.finite(max_percent) && max_percent > 0) max_percent else 1
+  log1p(percent) / log1p(scale_max)
+}
+
+heatmap_max_percent <- function(tabla) {
+  normalized <- normalise_histogram(
+    tabla[tabla$coverage_bin %in% plot_coverage_bins, ],
+    c("sample", "context", "coverage_bin"))
+  values <- normalized$pct_loci[is.finite(normalized$pct_loci)]
+  if (length(values)) max(values) else 0
+}
+
+heatmap_legend_values <- function(max_percent) {
+  if (is.finite(max_percent) && max_percent > 0)
+    max_percent * c(0, 0.25, 0.50, 0.75, 1)
+  else
+    c(0, 0, 0, 0, 0)
+}
 
 mean_ylim <- function(values) {
   finite <- values[is.finite(values)]
@@ -302,8 +320,6 @@ plot_context_panel <- function(tabla, sample, label, ymax) {
            pch = c(15, 17), cex = 0.75)
   }
   setup_hist_axes(ymax)
-  legend("topright", legend = c("CpG", "CpGx"), col = plot_colors[c("CpG", "CpGx")],
-         lty = 1, pch = 16, cex = 0.7, bty = "n")
 }
 
 plot_means <- function(tabla, labels) {
@@ -312,13 +328,14 @@ plot_means <- function(tabla, labels) {
   x <- seq_along(labels)
   ylim <- mean_ylim(c(both$mean_methylation_locus,
                       both$mean_methylation_coverage_weighted))
-  par(mar = c(7, 4, 3, 1))
+  par(mar = c(9, 4, 3, 1))
   plot(x, both$mean_methylation_locus, type = "n", ylim = ylim,
-       xaxt = "n", xlab = "Muestra", ylab = "Media de metilaci\u00f3n",
+       xaxt = "n", xlab = "", ylab = "Media de metilaci\u00f3n",
        main = "Medias de metilaci\u00f3n: locus vs. ponderada")
   mtext("Eje Y ampliado; no comienza necesariamente en 0", side = 3,
         line = 0, cex = 0.7, col = "grey30")
   axis(1, at = x, labels = unname(labels), las = 2, cex.axis = 0.75)
+  mtext("Muestra", side = 1, line = 7, cex = 0.9)
   lines(x, both$mean_methylation_locus, type = "b", pch = 16,
         col = plot_colors[["locus"]], lty = 1)
   lines(x, both$mean_methylation_coverage_weighted, type = "b", pch = 17,
@@ -341,8 +358,6 @@ plot_mean_coverage_panel <- function(tabla, sample, label) {
     lines(x, values$mean_methylation_locus, type = "b", pch = 16,
           col = plot_colors[[context]])
   }
-  legend("topright", legend = c("CpG", "CpGx"), col = plot_colors[c("CpG", "CpGx")],
-         lty = 1, pch = 16, bty = "n", cex = 0.7)
 }
 
 plot_extremes_panel <- function(tabla, sample, label) {
@@ -362,14 +377,25 @@ plot_extremes_panel <- function(tabla, sample, label) {
     lines(x, values$pct_exact_0 + values$pct_exact_1, type = "b", pch = 15,
           col = plot_colors[["sum"]], lty = if (context == "CpG") 1 else 2)
   }
-  legend("topright", legend = c("0", "1", "0 + 1"),
-         col = plot_colors[c("exact_0", "exact_1", "sum")],
-         pch = c(16, 17, 15), title = "Color: categor\u00eda", bty = "n", cex = 0.65)
-  legend("bottomright", legend = c("CpG", "CpGx"), col = "black",
-         lty = c(1, 2), title = "L\u00ednea: contexto", bty = "n", cex = 0.65)
 }
 
-plot_heatmap <- function(tabla, sample, context, label) {
+draw_context_legend <- function() {
+  plot.new()
+  legend("center", legend = c("CpG", "CpGx"),
+         col = plot_colors[c("CpG", "CpGx")], lty = 1, pch = 16,
+         title = "Contexto", bty = "n", horiz = TRUE, cex = 0.85)
+}
+
+draw_extreme_legend <- function() {
+  plot.new()
+  legend("center", legend = c("0", "1", "0 + 1", "CpG", "CpGx"),
+         col = c(plot_colors[c("exact_0", "exact_1", "sum")], "black", "black"),
+         pch = c(16, 17, 15, NA, NA), lty = c(0, 0, 0, 1, 2),
+         title = "Color: categor\u00eda; l\u00ednea: contexto",
+         bty = "n", horiz = TRUE, cex = 0.75)
+}
+
+plot_heatmap <- function(tabla, sample, context, label, max_percent) {
   row <- tabla[tabla$sample == sample & tabla$context == context &
                  tabla$coverage_bin %in% plot_coverage_bins, ]
   row <- normalise_histogram(row, c("sample", "context", "coverage_bin"))
@@ -385,8 +411,9 @@ plot_heatmap <- function(tabla, sample, context, label) {
     title(main = paste(label, "sin observaciones"))
     return(invisible(NULL))
   }
-  heatmap_colors <- colorRampPalette(c("#D9D9D9", "#F7FBFF", "#6BAED6", "#08306B"))(101)
-  display_z <- heatmap_transform(z)
+  heatmap_colors <- c("#BDBDBD",
+                      grDevices::hcl.colors(100, palette = "YlGnBu"))
+  display_z <- heatmap_transform(z, max_percent)
   image(x = seq_along(plot_coverage_bins), y = seq_along(plot_methylation_bins),
         z = t(display_z), col = heatmap_colors,
         zlim = c(0, 1), axes = FALSE, xlab = "Cobertura",
@@ -395,12 +422,19 @@ plot_heatmap <- function(tabla, sample, context, label) {
        las = 2, cex.axis = 0.7)
   axis(2, at = hist_x_ticks, labels = hist_x_labels, las = 1, cex.axis = 0.65)
   box()
-  old_xpd <- par(xpd = NA)
-  legend("right", legend = c("0", "25", "50", "75", "100"),
-         fill = heatmap_colors[round(heatmap_transform(c(0, 25, 50, 75, 100)) * 100) + 1L],
-         title = "% loci; color = sqrt(p/100)",
-         bty = "n", cex = 0.7)
-  par(xpd = old_xpd$xpd)
+}
+
+draw_heatmap_legend <- function(max_percent) {
+  values <- heatmap_legend_values(max_percent)
+  heatmap_colors <- c("#BDBDBD",
+                      grDevices::hcl.colors(100, palette = "YlGnBu"))
+  fills <- heatmap_colors[round(heatmap_transform(values, max_percent) * 100) + 1L]
+  labels <- formatC(values, format = "fg", digits = 4)
+  plot.new()
+  legend("center", legend = c(labels, "gris: frecuencia 0", "blanco: sin observaciones"),
+         fill = c(fills, "#BDBDBD", "white"),
+         title = "% loci; color = log1p(p)/log1p(max)",
+         bty = "n", horiz = TRUE, cex = 0.65)
 }
 
 open_png <- function(filename, width, height, res = 160) {
@@ -443,8 +477,14 @@ plot_qc_methylation <- function(qc_dir, output_dir) {
     c("sample", "context"))
   context_ymax <- max(1, max(context$pct_loci, na.rm = TRUE) * 1.1)
   save_single_plot(file.path(tmp, "methylation_distribution_CpG_vs_CpGx"), function() {
-    par(mfrow = c(ceiling(length(samples) / 3), 3), mar = c(4, 4, 2, 1))
+    n_rows <- ceiling(length(samples) / 3)
+    panel_ids <- matrix(seq_len(n_rows * 3), nrow = n_rows, ncol = 3, byrow = TRUE)
+    layout(rbind(panel_ids, rep(n_rows * 3 + 1, 3)),
+           heights = c(rep(1, n_rows), 0.25))
+    par(mar = c(4, 4, 2, 1))
     for (sample in samples) plot_context_panel(data$distribution, sample, labels[[sample]], context_ymax)
+    par(mar = c(0, 0, 0, 0))
+    draw_context_legend()
   })
 
   save_single_plot(file.path(tmp, "methylation_means_locus_vs_coverage_weighted"),
@@ -456,28 +496,44 @@ plot_qc_methylation <- function(qc_dir, output_dir) {
   })
 
   save_single_plot(file.path(tmp, "methylation_extremes_by_coverage"), function() {
-    par(mfrow = c(ceiling(length(samples) / 3), 3), mar = c(4, 4, 2, 1))
+    n_rows <- ceiling(length(samples) / 3)
+    panel_ids <- matrix(seq_len(n_rows * 3), nrow = n_rows, ncol = 3, byrow = TRUE)
+    layout(rbind(panel_ids, rep(n_rows * 3 + 1, 3)),
+           heights = c(rep(1, n_rows), 0.30))
+    par(mar = c(4, 4, 2, 1))
     for (sample in samples) plot_extremes_panel(data$by_coverage, sample, labels[[sample]])
+    par(mar = c(0, 0, 0, 0))
+    draw_extreme_legend()
   })
 
+  max_heatmap_percent <- heatmap_max_percent(data$distribution_by_coverage)
   pdf(file.path(tmp, "methylation_heatmaps_by_coverage.pdf"), width = 11, height = 10,
       onefile = TRUE)
   tryCatch({
     for (sample in samples) {
-      par(mfrow = c(2, 1), mar = c(5, 6, 3, 8))
+      layout(matrix(c(1, 2, 3, 3), nrow = 2, byrow = TRUE),
+             heights = c(1, 0.25))
+      par(mar = c(5, 6, 3, 2))
       for (context_name in c("CpG", "CpGx"))
         plot_heatmap(data$distribution_by_coverage, sample, context_name,
-                     paste(labels[[sample]], context_name))
+                     paste(labels[[sample]], context_name), max_heatmap_percent)
+      par(mar = c(0, 0, 0, 0))
+      draw_heatmap_legend(max_heatmap_percent)
     }
   }, finally = dev.off())
   open_png(file.path(tmp, "methylation_heatmaps_by_coverage.png"),
-           width = 3000, height = max(1600, 560 * length(samples)), res = 160)
+           width = 3000, height = max(1800, 620 * length(samples) + 300), res = 160)
   tryCatch({
-    par(mfrow = c(length(samples), 2), mar = c(5, 6, 3, 8))
+    panel_ids <- matrix(seq_len(2 * length(samples)), ncol = 2, byrow = TRUE)
+    layout(rbind(panel_ids, c(2 * length(samples) + 1, 2 * length(samples) + 1)),
+           heights = c(rep(1, length(samples)), 0.35))
+    par(mar = c(5, 6, 3, 2))
     for (sample in samples)
       for (context_name in c("CpG", "CpGx"))
         plot_heatmap(data$distribution_by_coverage, sample, context_name,
-                     paste(labels[[sample]], context_name))
+                     paste(labels[[sample]], context_name), max_heatmap_percent)
+    par(mar = c(0, 0, 0, 0))
+    draw_heatmap_legend(max_heatmap_percent)
   }, finally = dev.off())
 
   if (dir.exists(output_dir) || !file.rename(tmp, output_dir))

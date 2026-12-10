@@ -860,11 +860,16 @@ con simbolos distintos. Se sustituyo `rainbow` por una paleta HCL
 determinista, se adaptaron los limites de la figura de medias al rango
 observado y se mejoraron las etiquetas de cobertura.
 
-Los mapas de calor mantienen una escala comun y aplican unicamente a la
-representacion la transformacion `sqrt(p/100)`, donde `p` es el porcentaje
-original. La leyenda sigue mostrando porcentajes originales, indica la
-transformacion y distingue grupos con frecuencia cero de grupos sin
-observaciones mediante colores diferentes.
+Los mapas de calor mantienen una escala comun cuyo limite superior es el
+maximo porcentaje observado en todas las combinaciones muestra-contexto-
+cobertura. Aplican unicamente a la representacion la transformacion
+monotona `log1p(p)/log1p(max)`, donde `p` es el porcentaje original y `max`
+es ese maximo comun. La leyenda sigue mostrando porcentajes originales,
+indica la transformacion y explicita que el gris representa frecuencia cero
+y el blanco representa grupos sin observaciones. No se recortan ni saturan
+porcentajes; si los extremos dominan la escala, los valores interiores
+pueden seguir siendo visualmente pequenos, por lo que su lectura debe
+complementarse con las tablas resumidas.
 
 La prueba [`17_test_plot_qc_methylation.R`](../scripts/17_test_plot_qc_methylation.R)
 se ejecuto con R 4.6.2 y resulto **OK**. Ademas de las comprobaciones
@@ -877,6 +882,16 @@ Limitaciones pendientes: R 4.0.4 no esta instalado localmente, la inspeccion
 directa de paginas PDF sigue limitada por las herramientas disponibles y en
 CESGA la generacion PNG requiere una compilacion de R con
 `capabilities("cairo") == TRUE`.
+
+En la revision final se añadió un escenario sintetico de nueve muestras con
+frecuencias interiores bajas y extremos frecuentes en coberturas bajas. Los
+tests 16 y 17 se volvieron a ejecutar con R 4.6.2 y terminaron **OK**. El
+test 17 genero las figuras PNG y PDF sinteticas y comprobo la escala cromatica
+comun, la transformacion, los ceros, los grupos ausentes y la ausencia de
+avisos graficos; las unicas advertencias observadas fueron las de locale al
+arrancar R en Windows. La inspeccion visual de los PNG confirmo margenes,
+leyendas comunes, orientacion y legibilidad. La inspeccion directa de paginas
+PDF continua pendiente por la limitacion indicada arriba.
 
 ## Incidencia de caracteres en CESGA
 

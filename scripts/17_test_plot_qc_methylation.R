@@ -116,8 +116,8 @@ run_plot_tests <- function() {
   expect_true(identical(colors_a, colors_b) &&
                 length(unique(colors_a)) == length(validated$samples),
               "colores deterministas y distintos")
-  expect_true(isTRUE(all.equal(heatmap_transform(c(0, 25, 100)),
-                               sqrt(c(0, 25, 100) / 100))),
+  expect_true(isTRUE(all.equal(heatmap_transform(c(0, 25, 100), 100),
+                               log1p(c(0, 25, 100)) / log1p(100))),
               "transformacion cromatica monotona")
   reduced_ylim <- mean_ylim(c(0.49, 0.50, 0.51))
   expect_true(reduced_ylim[1L] > 0 && reduced_ylim[2L] < 1,
@@ -154,6 +154,50 @@ run_plot_tests <- function() {
   expect_error(plot_qc_methylation(missing_dir, file.path(root, "bad_figures_2")),
                "columna requerida ausente")
   expect_error(plot_qc_methylation(qc_dir, figure_dir), "salida existente")
+
+  # Escenario de nueve muestras: extremos frecuentes a baja cobertura y
+  # frecuencias interiores pequenas en varios intervalos.
+  nine_input <- file.path(root, "nine_input")
+  dir.create(nine_input)
+  write_meth_in <- function(directory, name, lines) {
+    con <- gzfile(file.path(directory, name), "wt")
+    writeLines(lines, con)
+    close(con)
+  }
+  nine_records <- c(
+    "#chr1 1000", "chr1 0 + CpG 0 1", "chr1 1 + CpG 1 1",
+    "chr1 2 + CpG 0.005 1", "chr1 3 + CpG 0.25 1",
+    "chr1 4 + CpG 0.5 10", "chr1 5 + CpGx 0 2",
+    "chr1 6 + CpGx 1 2", "chr1 7 + CpGx 0.005 2",
+    "chr1 8 + CpGx 0.75 5", "chr1 9 + CpGx 0.5 20"
+  )
+  for (sample in sprintf("sample_%02d", seq_len(9L)))
+    write_meth_in(nine_input, paste0(sample, "_sym_CpG.meth.gz"), nine_records)
+  nine_qc <- file.path(root, "nine_qc")
+  qc_methylation(nine_input, nine_qc, block_size = 3L)
+  nine_figures <- file.path(root, "nine_figures")
+  old_warn <- getOption("warn")
+  options(warn = 2)
+  tryCatch(plot_qc_methylation(nine_qc, nine_figures),
+           finally = options(warn = old_warn))
+  expect_true(all(file.exists(file.path(nine_figures, expected_files))),
+              "figuras del escenario de nueve muestras")
+  nine_distribution <- read.delim(
+    file.path(nine_qc, "methylation_distribution_by_coverage.tsv"),
+    sep = "\t", stringsAsFactors = FALSE)
+  nine_normalized <- normalise_histogram(
+    nine_distribution[nine_distribution$coverage_bin %in% plot_coverage_bins, ],
+    c("sample", "context", "coverage_bin"))
+  nine_max <- heatmap_max_percent(nine_distribution)
+  expect_true(isTRUE(all.equal(nine_max, max(nine_normalized$pct_loci, na.rm = TRUE))),
+              "maximo comun de porcentajes")
+  legend_values <- heatmap_legend_values(nine_max)
+  expect_true(legend_values[1L] == 0 && legend_values[length(legend_values)] == nine_max,
+              "leyenda en porcentajes originales")
+  expect_true(heatmap_transform(1, nine_max) < heatmap_transform(5, nine_max) &&
+                heatmap_transform(0, nine_max) == 0 &&
+                is.na(heatmap_transform(NA_real_, nine_max)),
+              "contraste monotono y tratamiento de cero y NA")
 
   message("OK: pruebas sintéticas de plot_qc_methylation superadas")
   invisible(TRUE)
