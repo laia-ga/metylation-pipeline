@@ -106,8 +106,7 @@ run_plot_tests <- function() {
                         c("1_4", "5_9", "10_19", "20_49", "50_99", "ge100")),
               "orden de intervalos de cobertura")
   expect_true(identical(plot_coverage_labels,
-                        c("1\u20134", "5\u20139", "10\u201319", "20\u201349",
-                          "50\u201399", "\u2265100")),
+                        c("1-4", "5-9", "10-19", "20-49", "50-99", ">=100")),
               "etiquetas legibles de cobertura")
   expect_true(identical(plot_methylation_bins[1L], "exact_0") &&
                 identical(plot_methylation_bins[length(plot_methylation_bins)], "exact_1"),

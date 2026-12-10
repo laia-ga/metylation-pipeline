@@ -7,8 +7,7 @@
 plot_contexts <- c("CpG", "CpGx", "both")
 plot_coverage_bins <- c("1_4", "5_9", "10_19", "20_49", "50_99", "ge100")
 plot_all_coverage_bins <- c("0", plot_coverage_bins)
-plot_coverage_labels <- c("1\u20134", "5\u20139", "10\u201319", "20\u201349",
-                          "50\u201399", "\u2265100")
+plot_coverage_labels <- c("1-4", "5-9", "10-19", "20-49", "50-99", ">=100")
 plot_methylation_bins <- c(
   "exact_0",
   vapply(0:99, function(i) paste0(

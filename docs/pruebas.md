@@ -877,3 +877,13 @@ Limitaciones pendientes: R 4.0.4 no esta instalado localmente, la inspeccion
 directa de paginas PDF sigue limitada por las herramientas disponibles y en
 CESGA la generacion PNG requiere una compilacion de R con
 `capabilities("cairo") == TRUE`.
+
+## Incidencia de caracteres en CESGA
+
+Durante la generacion real con R 4.0.4 aparecieron avisos
+`conversion failure in 'mbcsToSbcs': dot substituted` asociados a los
+caracteres no ASCII de las etiquetas de cobertura. La correccion minima fue
+sustituir unicamente esas etiquetas por `1-4`, `5-9`, `10-19`, `20-49`,
+`50-99` y `>=100`. Se conservaron las tildes de los titulos y ejes porque no
+produjeron avisos en la prueba sintetica y forman parte de la legibilidad del
+texto. No se uso `suppressWarnings()` y no se modificaron calculos ni escalas.
